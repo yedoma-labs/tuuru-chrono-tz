@@ -630,6 +630,35 @@ describe('DateTime DST overlap and gap resolution', () => {
     const first = DateTime.fromISO('2024-11-03T01:20:00-04:00', { timezone: 'America/New_York' });
     assert.equal(first.endOf('hour').toISO(), '2024-11-03T01:59:59.999-04:00');
   });
+
+  for (const [unit, start, end] of [
+    ['hour', '01:00:00.000', '01:59:59.999'],
+    ['minute', '01:30:00.000', '01:30:59.999'],
+    ['second', '01:30:45.000', '01:30:45.999'],
+  ]) {
+    it(`keeps ${unit} boundaries in the second occurrence of the repeated fall-back hour`, () => {
+      const second = DateTime.fromISO('2024-11-03T01:30:45.123-05:00', { timezone: 'America/New_York' });
+      assert.equal(second.startOf(unit).toISO(), `2024-11-03T${start}-05:00`);
+      assert.equal(second.endOf(unit).toISO(), `2024-11-03T${end}-05:00`);
+    });
+  }
+
+  it('distinguishes a repeated midnight hour from the start of the day', () => {
+    const second = DateTime.fromISO('2024-11-03T00:35:00-05:00', { timezone: 'America/Havana' });
+    assert.equal(second.startOf('hour').toISO(), '2024-11-03T00:00:00.000-05:00');
+    assert.equal(second.startOf('day').toISO(), '2024-11-03T00:00:00.000-04:00');
+  });
+
+  it('keeps minute boundaries in the repeated half hour on Lord Howe Island', () => {
+    const second = DateTime.fromISO('2024-04-07T01:45:12+10:30', { timezone: 'Australia/Lord_Howe' });
+    assert.equal(second.startOf('minute').toISO(), '2024-04-07T01:45:00.000+10:30');
+    assert.equal(second.endOf('minute').toISO(), '2024-04-07T01:45:59.999+10:30');
+  });
+
+  it('starts the week at Monday midnight even when Sunday midnight is skipped', () => {
+    const sunday = DateTime.fromISO('2024-09-08T12:00:00', { timezone: 'America/Santiago' });
+    assert.equal(sunday.startOf('week').toISO(), '2024-09-02T00:00:00.000-04:00');
+  });
 });
 
 describe('DateTime coverage extras', () => {

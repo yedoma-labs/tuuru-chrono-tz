@@ -140,14 +140,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * a candidate is kept only if its own offset reproduces the wall clock.
  *
  * - One valid candidate: returned.
- * - Two valid candidates (fall-back overlap): the earlier instant wins.
+ * - Two valid candidates (fall-back overlap): use the preferred offset if
+ *   supplied and valid, otherwise the earlier instant wins.
  * - None (spring-forward gap): shifted forward by the gap size, using the
  *   offset in force before the transition (02:30 CET gap in Berlin -> 03:30 CEST).
  *
  * The direction of the jump does not matter: forward jumps (London, Berlin,
  * Lord Howe's 30-minute shift) resolve like backward ones (New York).
  */
-export function wallClockToTimestamp(wc: WallClock, tz: string): number {
+export function wallClockToTimestamp(wc: WallClock, tz: string, preferredOffset?: number): number {
   const asUTC = Date.UTC(
     wc.year,
     wc.month - 1,
@@ -172,7 +173,9 @@ export function wallClockToTimestamp(wc: WallClock, tz: string): number {
   const valid: number[] = [];
   for (const offset of [offsetBefore, offsetAfter]) {
     const candidate = asUTC - offset * 60000;
-    if (getOffsetMinutes(candidate, tz) === offset) valid.push(candidate);
+    if (getOffsetMinutes(candidate, tz) !== offset) continue;
+    if (offset === preferredOffset) return candidate;
+    valid.push(candidate);
   }
 
   if (valid.length > 0) {
