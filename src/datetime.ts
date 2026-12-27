@@ -1103,10 +1103,9 @@ export class DateTime {
       case 'month':
         target = { ...wc, day: 1, hour: 0, minute: 0, second: 0, millisecond: 0 };
         break;
-      case 'week': {
-        const startOfDay = this.startOf('day');
-        return startOfDay.subtract({ days: this.weekday - 1 });
-      }
+      case 'week':
+        // Resolve midnight on Monday, even if the input day skipped midnight.
+        return this.subtract({ days: this.weekday - 1 }).startOf('day');
       case 'day':
         target = { ...wc, hour: 0, minute: 0, second: 0, millisecond: 0 };
         break;
@@ -1125,7 +1124,11 @@ export class DateTime {
         throw new Error(`Invalid time unit: ${unit}`);
     }
 
-    return new DateTime(wallClockToTimestamp(target, this.#timezone), this.#timezone, this.#locale);
+    // Keep sub-day boundaries in the same occurrence of a repeated hour.
+    const preferredOffset =
+      unit === 'hour' || unit === 'minute' || unit === 'second' ? this.offset : undefined;
+    const timestamp = wallClockToTimestamp(target, this.#timezone, preferredOffset);
+    return new DateTime(timestamp, this.#timezone, this.#locale);
   }
 
   /**
